@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Xunit;
+using YS.Knife.Query.Expressions;
 using static YS.Knife.Query.UnitTest.Builder.FilterBuilderTest;
 
 namespace YS.Knife.Query.UnitTest.Builder
@@ -295,6 +296,55 @@ namespace YS.Knife.Query.UnitTest.Builder
         {
             var filter = Query.Builder.CreateFilter<ParentObject>(p => p.Children.Any(c => c.Age > 18) && p.Name != null);
             ShouldBe(filter, "(Children.Any(Age > 18) == true) and (Name != null)");
+        }
+
+        [Fact]
+        public void ShouldNotCreateFilter_WhenMemberMarkedWithIgnoreFilter()
+        {
+            Action action = () => Query.Builder.CreateFilter<FilterLimitedObject>(p => p.Secret == "abc");
+            action.Should().Throw<BuildException>().WithMessage("*IgnoreFilter*");
+        }
+
+        [Fact]
+        public void ShouldNotCreateFilter_WhenMemberMarkedWithIgnoreFilter_InFunctionPath()
+        {
+            Action action = () => Query.Builder.CreateFilter<FilterLimitedObject>(p => p.Secret.Length > 3);
+            action.Should().Throw<BuildException>().WithMessage("*IgnoreFilter*");
+        }
+
+        [Fact]
+        public void ShouldNotCreateFilter_WhenMemberMarkedWithIgnoreFilter_InNestedPath()
+        {
+            Action action = () => Query.Builder.CreateFilter<FilterParentObject>(p => p.Child.Secret == "abc");
+            action.Should().Throw<BuildException>().WithMessage("*IgnoreFilter*");
+        }
+
+        [Fact]
+        public void ShouldNotCreateFilter_WhenMemberMarkedWithIgnoreFilter_InLambda()
+        {
+            Action action = () => Query.Builder.CreateFilter<FilterParentObject>(p => p.Children.Any(c => c.Secret == "abc"));
+            action.Should().Throw<BuildException>().WithMessage("*IgnoreFilter*");
+        }
+
+        [Fact]
+        public void ShouldCreateFilter_WhenOtherMembersNotMarkedWithIgnoreFilter()
+        {
+            var filter = Query.Builder.CreateFilter<FilterLimitedObject>(p => p.Name == "abc");
+            filter.Should().Be("Name == \"abc\"");
+        }
+
+        public record FilterLimitedObject
+        {
+            public string Name { get; set; }
+
+            [IgnoreFilter]
+            public string Secret { get; set; }
+        }
+
+        public record FilterParentObject
+        {
+            public FilterLimitedObject Child { get; set; }
+            public List<FilterLimitedObject> Children { get; set; }
         }
 
         public record SimpleObject<T>

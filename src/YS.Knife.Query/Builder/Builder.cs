@@ -211,6 +211,8 @@ namespace YS.Knife.Query
 
                 else if (current is MemberExpression memberExpression)
                 {
+                    // 被 [IgnoreFilter] 标记的成员不允许参与过滤条件
+                    MemberAttributeGuard.EnsureFilterAllowed(memberExpression.Member);
                     paths.Insert(0, new ValuePath { Name = memberExpression.Member.Name });
                     current = memberExpression.Expression;
                 }

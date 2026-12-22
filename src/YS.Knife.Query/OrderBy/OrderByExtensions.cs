@@ -54,8 +54,13 @@ namespace YS.Knife.Query
         private static IQueryable<T> DoOrderBy<T>(this IQueryable<T> source, IEnumerable<OrderByItem> orderItems)
         {
             _ = source ?? throw new ArgumentNullException(nameof(source));
-            var lambdas = orderItems
-                .TrimNotNull()
+            var items = orderItems.TrimNotNull().ToArray();
+            foreach (var item in items)
+            {
+                // 被 [IgnoreOrderBy] 标记的成员不允许参与排序
+                MemberAttributeGuard.EnsureOrderByAllowed(typeof(T), item.NavigatePaths);
+            }
+            var lambdas = items
                 .Select(item => (CreateKeySelectorLambda<T>(item.NavigatePaths), item.OrderByType))
                 .ToArray();
 

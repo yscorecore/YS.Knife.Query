@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Xunit;
+using YS.Knife.Query.Expressions;
 
 namespace YS.Knife.Query.IntegrationTest
 {
@@ -105,11 +106,71 @@ namespace YS.Knife.Query.IntegrationTest
 
         }
 
+        [Fact]
+        public void ShouldThrowWhenOrderByMemberMarkedWithIgnoreOrderBy()
+        {
+            var source = new[]
+            {
+                new OrderLimitedEntity { Value = 1, Secret = 1 }
+            }.AsQueryable();
+            Action action = () => source.DoOrderBy(new OrderByInfo(
+                new OrderByItem
+                {
+                    OrderByType = OrderByType.Asc,
+                    NavigatePaths = new List<ValuePath> { new ValuePath { Name = nameof(OrderLimitedEntity.Secret) } }
+                })).ToList();
+            action.Should().Throw<BuildException>().WithMessage("*IgnoreOrderBy*");
+        }
+
+        [Fact]
+        public void ShouldThrowWhenOrderByNestedMemberMarkedWithIgnoreOrderBy()
+        {
+            var source = new[]
+            {
+                new OrderNestedEntity { Child = new OrderLimitedEntity { Secret = 1 } }
+            }.AsQueryable();
+            Action action = () => source.DoOrderBy(new OrderByInfo(
+                new OrderByItem
+                {
+                    OrderByType = OrderByType.Asc,
+                    NavigatePaths = new List<ValuePath>
+                    {
+                        new ValuePath { Name = nameof(OrderNestedEntity.Child) },
+                        new ValuePath { Name = nameof(OrderLimitedEntity.Secret) }
+                    }
+                })).ToList();
+            action.Should().Throw<BuildException>().WithMessage("*IgnoreOrderBy*");
+        }
+
+        [Fact]
+        public void ShouldNotThrowWhenOrderByOtherMembers()
+        {
+            var source = CreateTestData();
+            var data = source.DoOrderBy(new OrderByInfo(
+                new OrderByItem
+                {
+                    OrderByType = OrderByType.Asc,
+                    NavigatePaths = new List<ValuePath> { new ValuePath { Name = nameof(OrderLimitedEntity.Value) } }
+                })).ToList();
+            data.Count.Should().Be(3);
+        }
+
         public record Entity
         {
             public int Value { get; set; }
             public int Value2 { get; set; }
 
+        }
+
+        public record OrderLimitedEntity : Entity
+        {
+            [IgnoreOrderBy]
+            public int Secret { get; set; }
+        }
+
+        public record OrderNestedEntity
+        {
+            public OrderLimitedEntity Child { get; set; }
         }
     }
 }
