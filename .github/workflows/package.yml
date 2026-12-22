@@ -6,6 +6,9 @@ on:
 jobs:
   package:
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
     steps:
     - name: Checkout Code
       uses: actions/checkout@v5
@@ -32,5 +35,12 @@ jobs:
       run: echo PACK_VERSION=${GIT_TAG#v} >> $GITHUB_ENV
     - name: Create Package
       run: dotnet pack -p:PackageVersion=${PACK_VERSION} -p:RepositoryUrl=${{github.event.repository.url}} -p:PackageProjectUrl=${{github.event.repository.url}} -p:IncludeSymbols=true -p:SymbolPackageFormat=snupkg -o .publish --configuration Release
+    - name: NuGet Login (OIDC -> temp API key)
+      uses: NuGet/login@v1
+      id: nugetlogin
+      with:
+        user: ypb
     - name: Push Package
-      run: bash ./.github/scripts/pushpack.sh .publish ${{secrets.NUGET_APIKEY}}
+      env:
+        NUGET_APIKEY: ${{ steps.nugetlogin.outputs.NUGET_API_KEY }}
+      run: bash ./.github/scripts/pushpack.sh .publish "$NUGET_APIKEY"
